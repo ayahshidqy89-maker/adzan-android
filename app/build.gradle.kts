@@ -35,9 +35,11 @@ android {
     // PNG biner tidak bisa di-push lewat konektor GitHub (hanya teks UTF-8),
     // jadi PNG ikon disimpan sebagai teks base64 di app/icon-src/ dan di-decode
     // ke direktori resource hasil generate sebelum resource digabung.
+    // Jalur ditulis sebagai string relatif (bukan Provider) supaya AGP
+    // selalu memecahkannya ke app/build/... tanpa keanehan resolusi Provider.
     sourceSets {
         getByName("main") {
-            res.srcDir(layout.buildDirectory.dir("generated/res/launcher-icon"))
+            res.srcDir("build/generated/res/launcher-icon")
         }
     }
 }
