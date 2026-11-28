@@ -60,20 +60,22 @@ dependencies {
 //   ic_launcher_foreground_<densitas>.b64 — foreground adaptive icon (108dp, latar transparan)
 //   ic_launcher_<densitas>.b64            — ikon legacy API < 26 (48dp, latar hijau tua)
 // Tugas ini men-decode semuanya ke build/generated/res/launcher-icon/mipmap-*/.
-// Berjalan sebelum preBuild supaya resource sudah ada saat digabung.
-val iconSrcDir = layout.projectDirectory.dir("icon-src")
-val generatedIconDir = layout.buildDirectory.dir("generated/res/launcher-icon")
+// Berjalan sebelum preBuild DAN sebelum mergeDebugResources supaya resource
+// sudah ada saat digabung. Jalur ditulis sebagai File polos (bukan Provider)
+// supaya tidak ada keanehan resolusi di Gradle maupun AGP.
+val iconSrcDirFile = File(projectDir, "icon-src")
+val generatedIconDirFile = File(buildDir, "generated/res/launcher-icon")
 
 val generateLauncherIcon = tasks.register("generateLauncherIcon") {
-    inputs.dir(iconSrcDir)
-    outputs.dir(generatedIconDir)
+    inputs.dir(iconSrcDirFile)
+    outputs.dir(generatedIconDirFile)
     doLast {
-        val outRoot = generatedIconDir.get().asFile
+        val outRoot = generatedIconDirFile
         val densities = listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")
         for (density in densities) {
             val dir = java.io.File(outRoot, "mipmap-$density").apply { mkdirs() }
             for (kind in listOf("ic_launcher_foreground", "ic_launcher")) {
-                val b64File = iconSrcDir.file("${kind}_$density.b64").asFile
+                val b64File = java.io.File(iconSrcDirFile, "${kind}_$density.b64")
                 // Base64 ditulis terbungkus 76 karakter per baris (format MIME).
                 val bytes = java.util.Base64.getMimeDecoder().decode(b64File.readText())
                 java.io.File(dir, "$kind.png").writeBytes(bytes)
@@ -84,4 +86,15 @@ val generateLauncherIcon = tasks.register("generateLauncherIcon") {
 
 tasks.named("preBuild") {
     dependsOn(generateLauncherIcon)
+}
+
+// Sabuk + suspensi: pastikan merge resource (debug) menunggu ikon selesai
+// digenerate, walau urutan preBuild berubah di AGP mendatang. Dibungkus
+// afterEvaluate karena tugas varian (mergeDebugResources) baru didaftarkan
+// AGP sesudah skrip ini dievaluasi — tasks.named langsung di sini bisa
+// melempar UnknownTaskException.
+afterEvaluate {
+    tasks.named("mergeDebugResources") {
+        dependsOn(generateLauncherIcon)
+    }
 }
