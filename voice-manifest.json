@@ -1,0 +1,155 @@
+[
+ {
+  "index": 1,
+  "file": "01-adzan-termerdu-tanpa-nama.mp3",
+  "resbase": "voice_01_termerdu",
+  "display": "Adzan Termerdu",
+  "parts": [
+   "voice_01_termerdu_p00",
+   "voice_01_termerdu_p01",
+   "voice_01_termerdu_p02"
+  ],
+  "mp3_bytes": 4011693,
+  "b64_bytes": 5348924
+ },
+ {
+  "index": 2,
+  "file": "02-mishary-rashid-alafasy-kurdi.mp3",
+  "resbase": "voice_02_mishary_kurdi",
+  "display": "Mishary Rashid Alafasy (Kurdi)",
+  "parts": [
+   "voice_02_mishary_kurdi_p00",
+   "voice_02_mishary_kurdi_p01",
+   "voice_02_mishary_kurdi_p02"
+  ],
+  "mp3_bytes": 3773997,
+  "b64_bytes": 5031996
+ },
+ {
+  "index": 3,
+  "file": "03-m-alvin-fauzil-adzim.mp3",
+  "resbase": "voice_03_alvin",
+  "display": "M. Alvin Fauzil Adzim",
+  "parts": [
+   "voice_03_alvin_p00",
+   "voice_03_alvin_p01",
+   "voice_03_alvin_p02"
+  ],
+  "mp3_bytes": 4291245,
+  "b64_bytes": 5721660
+ },
+ {
+  "index": 4,
+  "file": "04-syekh-ziauddin-aceh.mp3",
+  "resbase": "voice_04_ziauddin",
+  "display": "Syekh Ziauddin (Aceh)",
+  "parts": [
+   "voice_04_ziauddin_p00",
+   "voice_04_ziauddin_p01",
+   "voice_04_ziauddin_p02"
+  ],
+  "mp3_bytes": 3581997,
+  "b64_bytes": 4775996
+ },
+ {
+  "index": 5,
+  "file": "05-salim-bahanan.mp3",
+  "resbase": "voice_05_salim",
+  "display": "Salim Bahanan",
+  "parts": [
+   "voice_05_salim_p00",
+   "voice_05_salim_p01"
+  ],
+  "mp3_bytes": 2489133,
+  "b64_bytes": 3318844
+ },
+ {
+  "index": 6,
+  "file": "06-daeng-syawal-mubarak-kurdi-kashmir.mp3",
+  "resbase": "voice_06_daeng_syawal",
+  "display": "Daeng Syawal Mubarak",
+  "parts": [
+   "voice_06_daeng_syawal_p00",
+   "voice_06_daeng_syawal_p01",
+   "voice_06_daeng_syawal_p02"
+  ],
+  "mp3_bytes": 4269741,
+  "b64_bytes": 5692988
+ },
+ {
+  "index": 7,
+  "file": "07-afrizal-bilal.mp3",
+  "resbase": "voice_07_afrizal",
+  "display": "Afrizal Bilal",
+  "parts": [
+   "voice_07_afrizal_p00",
+   "voice_07_afrizal_p01",
+   "voice_07_afrizal_p02",
+   "voice_07_afrizal_p03"
+  ],
+  "mp3_bytes": 5551149,
+  "b64_bytes": 7401532
+ },
+ {
+  "index": 8,
+  "file": "08-faiz-al-atsary-ziyad-patel-rapat.mp3",
+  "resbase": "voice_08_faiz",
+  "display": "Faiz Al-Atsary",
+  "parts": [
+   "voice_08_faiz_p00",
+   "voice_08_faiz_p01"
+  ],
+  "mp3_bytes": 2925741,
+  "b64_bytes": 3900988
+ },
+ {
+  "index": 9,
+  "file": "09-muhammad-taha-al-junaid.mp3",
+  "resbase": "voice_09_taha",
+  "display": "Muhammad Taha Al-Junaid",
+  "parts": [
+   "voice_09_taha_p00",
+   "voice_09_taha_p01"
+  ],
+  "mp3_bytes": 2371245,
+  "b64_bytes": 3161660
+ },
+ {
+  "index": 10,
+  "file": "10-fahmi-twin-potong.mp3",
+  "resbase": "voice_10_fahmi",
+  "display": "Fahmi",
+  "parts": [
+   "voice_10_fahmi_p00",
+   "voice_10_fahmi_p01",
+   "voice_10_fahmi_p02"
+  ],
+  "mp3_bytes": 4610060,
+  "b64_bytes": 6146748
+ },
+ {
+  "index": 11,
+  "file": "11-muzammil-hasballah.mp3",
+  "resbase": "voice_11_muzammil",
+  "display": "Muzammil Hasballah",
+  "parts": [
+   "voice_11_muzammil_p00",
+   "voice_11_muzammil_p01"
+  ],
+  "mp3_bytes": 2966894,
+  "b64_bytes": 3955860
+ },
+ {
+  "index": 12,
+  "file": "12-mishary-rashid-alafasy-fajr.mp3",
+  "resbase": "voice_12_mishary_fajr",
+  "display": "Mishary Rashid Alafasy (Fajr)",
+  "parts": [
+   "voice_12_mishary_fajr_p00",
+   "voice_12_mishary_fajr_p01",
+   "voice_12_mishary_fajr_p02"
+  ],
+  "mp3_bytes": 3588014,
+  "b64_bytes": 4784020
+ }
+]
