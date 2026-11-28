@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Latar layar: gradien vertikal halus (atas sedikit lebih terang) supaya
+     latar tidak flat satu warna — kedalaman tanpa ramai. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:startColor="#0D3A2B"
+        android:endColor="#071F18"
+        android:angle="270" />
+</shape>
