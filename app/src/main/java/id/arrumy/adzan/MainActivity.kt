@@ -139,7 +139,7 @@ class MainActivity : Activity() {
     private fun buildUi() {
         val bg = getColor(R.color.arrumy_bg)
         val gold = getColor(R.color.arrumy_gold)
-        val text = getColor(R.color.arrumy_text)
+        val textColor = getColor(R.color.arrumy_text)
         val soft = getColor(R.color.arrumy_text_soft)
         val onGold = getColor(R.color.arrumy_on_gold)
 
@@ -192,7 +192,7 @@ class MainActivity : Activity() {
         }
         nextPrayerView = TextView(this).apply {
             textSize = 18f
-            setTextColor(text)
+            setTextColor(textColor)
             gravity = Gravity.CENTER_HORIZONTAL
         }
         countdownView = TextView(this).apply {
@@ -236,7 +236,7 @@ class MainActivity : Activity() {
             this.text = "Jadwal hari ini"
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(text)
+            setTextColor(textColor)
             setPadding(0, dp(24), 0, dp(10))
         })
         for (i in 0..4) {
@@ -259,7 +259,7 @@ class MainActivity : Activity() {
                 this.text = AdzanScheduler.PRAYER_NAMES[i]
                 textSize = 16f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(text)
+                setTextColor(textColor)
             }
             val voiceView = TextView(this).apply {
                 textSize = 12f
@@ -271,7 +271,7 @@ class MainActivity : Activity() {
             val timeView = TextView(this).apply {
                 textSize = 20f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(text)
+                setTextColor(textColor)
                 gravity = Gravity.CENTER
                 setPadding(dp(8), 0, dp(8), 0)
             }
@@ -312,7 +312,7 @@ class MainActivity : Activity() {
             this.text = "Izin penting (supaya adzan tetap bunyi)"
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(text)
+            setTextColor(textColor)
             setPadding(0, dp(16), 0, dp(8))
         })
         exactAlarmStatus = TextView(this).apply { textSize = 14f; setTextColor(soft) }
@@ -325,7 +325,7 @@ class MainActivity : Activity() {
         root.addView(notifStatus)
         root.addView(permissionButton("Aktifkan notifikasi") { requestNotificationPermissionIfNeeded() })
         root.addView(TextView(this).apply {
-            text = "Catatan: bila alarm tepat waktu tidak diaktifkan, adzan bisa terlambat. " +
+            this.text = "Catatan: bila alarm tepat waktu tidak diaktifkan, adzan bisa terlambat. " +
                 "Bila optimasi baterai tidak diabaikan, sistem bisa menunda adzan saat HP tidur."
             textSize = 12f
             setTextColor(soft)
