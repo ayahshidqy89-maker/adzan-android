@@ -2,7 +2,7 @@ package id.arrumy.adzan
 
 import android.content.Context
 
-/** Pengaturan aktif/nonaktif adzan per sholat (default semua AKTIF). */
+/** Pengaturan aplikasi (SharedPreferences). */
 object Prefs {
     private const val NAME = "adzan_prefs"
 
@@ -15,5 +15,37 @@ object Prefs {
     fun setEnabled(context: Context, prayerIndex: Int, enabled: Boolean) {
         context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
             .edit().putBoolean("enabled_$prayerIndex", enabled).apply()
+    }
+
+    // ---------- Lokasi (v1.1) ----------
+    // Lokasi yang dipakai menghitung waktu sholat. Default: Banjarmasin
+    // (dipakai bila izin lokasi ditolak atau lokasi belum pernah didapat).
+
+    data class Location(
+        val latitude: Double,
+        val longitude: Double,
+        /** Nama yang ditampilkan, mis. "Banjarmasin" atau "-3,32, 114,59". */
+        val label: String,
+        /** true = dari GPS perangkat; false = cadangan Banjarmasin. */
+        val isGps: Boolean,
+    )
+
+    fun getLocation(context: Context): Location {
+        val prefs = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+        return Location(
+            latitude = prefs.getFloat("loc_lat", PrayerTimesHelper.BANJARMASIN_LAT.toFloat()).toDouble(),
+            longitude = prefs.getFloat("loc_lon", PrayerTimesHelper.BANJARMASIN_LON.toFloat()).toDouble(),
+            label = prefs.getString("loc_label", "Banjarmasin") ?: "Banjarmasin",
+            isGps = prefs.getBoolean("loc_is_gps", false),
+        )
+    }
+
+    fun setLocation(context: Context, location: Location) {
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE).edit()
+            .putFloat("loc_lat", location.latitude.toFloat())
+            .putFloat("loc_lon", location.longitude.toFloat())
+            .putString("loc_label", location.label)
+            .putBoolean("loc_is_gps", location.isGps)
+            .apply()
     }
 }

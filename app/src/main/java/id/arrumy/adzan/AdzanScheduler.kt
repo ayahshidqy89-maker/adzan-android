@@ -16,6 +16,10 @@ import java.time.LocalDateTime
  * scheduleAll() memasang alarm untuk tiap sholat yang masih akan datang hari
  * ini (dan Subuh besok bila kelimanya sudah lewat). Sesudah satu adzan bunyi,
  * AdzanService memanggil scheduleAll() lagi untuk sholat berikutnya.
+ *
+ * v1.1: waktu dihitung dari lokasi yang tersimpan (GPS / cadangan Banjarmasin)
+ * lewat PrayerTimesHelper — bila lokasi berubah, panggil scheduleAll() lagi
+ * supaya alarm dijadwal ulang dengan waktu yang baru.
  */
 object AdzanScheduler {
     const val ACTION_ADZAN = "id.arrumy.adzan.ACTION_ADZAN"
@@ -29,7 +33,7 @@ object AdzanScheduler {
 
     fun nextPrayer(context: Context): NextPrayer? {
         val now = PrayerTimesHelper.now()
-        val today = PrayerTimesHelper.today()
+        val today = PrayerTimesHelper.today(context)
         for (i in 0..4) {
             if (!Prefs.isEnabled(context, i)) continue
             if (today.times[i].isAfter(now)) {
@@ -38,7 +42,7 @@ object AdzanScheduler {
         }
         // Semua sudah lewat hari ini — Subuh besok (bila aktif).
         if (Prefs.isEnabled(context, 0)) {
-            val t = PrayerTimesHelper.scheduleFor(today.date.plusDays(1))
+            val t = PrayerTimesHelper.scheduleFor(context, today.date.plusDays(1))
             return NextPrayer(0, t.times[0], t.dayOfYear)
         }
         return null
@@ -47,7 +51,7 @@ object AdzanScheduler {
     /** Pasang alarm untuk semua sholat aktif yang masih akan datang. */
     fun scheduleAll(context: Context) {
         val now = PrayerTimesHelper.now()
-        val today = PrayerTimesHelper.today()
+        val today = PrayerTimesHelper.today(context)
         var anyScheduled = false
         for (i in 0..4) {
             if (!Prefs.isEnabled(context, i)) {
@@ -61,7 +65,7 @@ object AdzanScheduler {
         }
         if (!anyScheduled && Prefs.isEnabled(context, 0)) {
             // Kelimanya sudah lewat — jadwalkan Subuh besok.
-            val tomorrow = PrayerTimesHelper.scheduleFor(today.date.plusDays(1))
+            val tomorrow = PrayerTimesHelper.scheduleFor(context, today.date.plusDays(1))
             setAlarm(context, 0, tomorrow.date, tomorrow.times[0])
         }
     }

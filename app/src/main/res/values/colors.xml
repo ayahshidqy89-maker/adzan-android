@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Palet Arrumy — hijau tua + emas, tenang dan elegan (v1.1). -->
+    <!-- Latar utama layar -->
+    <color name="arrumy_bg">#0A2E23</color>
+    <!-- Latar kartu (sedikit lebih terang dari latar) -->
+    <color name="arrumy_card">#123F2F</color>
+    <!-- Kartu sholat berikutnya (disorot) -->
+    <color name="arrumy_card_next">#164732</color>
+    <!-- Emas Arrumy (aksen, tombol utama, hitung mundur) -->
+    <color name="arrumy_gold">#C9A227</color>
+    <color name="arrumy_gold_dark">#A9861F</color>
+    <!-- Teks utama di atas hijau tua -->
+    <color name="arrumy_text">#F4F1E6</color>
+    <!-- Teks sekunder (keterangan, nama muadzin) -->
+    <color name="arrumy_text_soft">#B8CFC2</color>
+    <!-- Garis pemisah halus -->
+    <color name="arrumy_line">#2A5A44</color>
+    <!-- Teks di atas tombol emas -->
+    <color name="arrumy_on_gold">#1A2E22</color>
+    <!-- Status aktif (hijau terang) -->
+    <color name="arrumy_ok">#7BC8A4</color>
+    <!-- Status belum aktif (kuning lembut) -->
+    <color name="arrumy_warn">#E8C86A</color>
+
+    <!-- Latar ikon launcher (adaptive icon) — hijau tua solid, serasi dengan latar aplikasi. -->
+    <color name="ic_launcher_background">#0B3D2E</color>
+</resources>

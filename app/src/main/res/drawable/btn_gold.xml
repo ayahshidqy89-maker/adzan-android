@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tombol utama (Tes Bunyi): emas, sudut membulat. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/arrumy_gold" />
+    <corners android:radius="12dp" />
+</shape>

@@ -1,5 +1,6 @@
 package id.arrumy.adzan
 
+import android.content.Context
 import com.batoulapps.adhan.CalculationMethod
 import com.batoulapps.adhan.Coordinates
 import com.batoulapps.adhan.Madhab
@@ -12,9 +13,15 @@ import java.time.ZoneId
 import java.util.Date
 
 /**
- * Hitung waktu sholat Banjarmasin dengan pustaka Adhan v1 (batoulapps/adhan 1.2.1).
+ * Hitung waktu sholat dengan pustaka Adhan v1 (batoulapps/adhan 1.2.1).
  *
  * Metode: SINGAPORE (sudut Fajr 20 / Isya 18), mazhab Syafi'i.
+ *
+ * v1.1 — LOKASI GPS: koordinat diambil dari lokasi yang tersimpan di Prefs
+ * (dari GPS perangkat bila izin diberikan; bila tidak, cadangan Banjarmasin).
+ * Zona waktu memakai zona sistem perangkat supaya waktu yang ditampilkan
+ * adalah waktu lokal di tempat pengguna berada. Satu sumber hitung untuk
+ * tampilan DAN alarm — jangan ada dua rumus.
  *
  * KENAPA v1 (Java), BUKAN adhan2 0.0.7: adhan2 butuh kotlin-stdlib 2.4.0 +
  * kotlinx-datetime 0.8.0 — metadata Kotlin 2.4 — sedangkan build ini terkunci
@@ -22,16 +29,20 @@ import java.util.Date
  * adhan 1.2.1 murni Java (tanpa dependensi), matematikanya sama persis
  * (SINGAPORE 20/18, Syafi'i), dan cocok dengan stack PoC (Kotlin 1.9.24).
  *
- * OFFSET KALIBRASI — SEMENTARA (v1): fajr +2, sunrise -4, dhuhr +3, asr +2,
- * maghrib +4, isya +2 menit. Offset ini mencocokkan jadwal myquran Banjarmasin
- * pada 28 Nov 2026, TAPI satu tanggal tidak membuktikan offset itu berlaku
- * sepanjang tahun. WAJIB divalidasi lintas musim (12 tanggal, satu per bulan)
- * lawan jadwal resmi Bimas Islam Kemenag sebelum dijadikan tetap.
- * Satu sumber hitung untuk tampilan DAN alarm — jangan ada dua rumus.
+ * OFFSET KALIBRASI — SEMENTARA (v1, dipertahankan v1.1 — JANGAN diubah):
+ * fajr +2, sunrise -4, dhuhr +3, asr +2, maghrib +4, isya +2 menit.
+ * Offset ini mencocokkan jadwal myquran Banjarmasin pada 28 Nov 2026,
+ * TAPI satu tanggal tidak membuktikan offset itu berlaku sepanjang tahun.
+ * WAJIB divalidasi lintas musim (12 tanggal, satu per bulan) lawan jadwal
+ * resmi Bimas Islam Kemenag sebelum dijadikan tetap.
  */
 object PrayerTimesHelper {
-    private val ZONE: ZoneId = ZoneId.of("Asia/Makassar")
-    private val COORDS = Coordinates(-3.3196, 114.5908) // Banjarmasin
+    /** Cadangan bila GPS tidak tersedia: Banjarmasin. */
+    const val BANJARMASIN_LAT = -3.3196
+    const val BANJARMASIN_LON = 114.5908
+
+    /** Zona waktu perangkat (waktu lokal di tempat pengguna berada). */
+    private fun zone(): ZoneId = ZoneId.systemDefault()
 
     /** Lima waktu adzan + hari-ke-dalam-tahun, untuk tanggal yang diminta. */
     data class DaySchedule(
@@ -41,7 +52,8 @@ object PrayerTimesHelper {
         val times: List<LocalDateTime>,
     )
 
-    fun scheduleFor(date: LocalDate): DaySchedule {
+    /** Hitung jadwal untuk satu tanggal + satu lokasi. */
+    fun scheduleFor(date: LocalDate, latitude: Double, longitude: Double): DaySchedule {
         // getParameters() = parameter bawaan SINGAPORE (Fajr 20, Isya 18).
         // CalculationParameters v1 adalah kelas Java dengan field publik —
         // tidak ada copy(); ubah field-nya langsung.
@@ -55,9 +67,10 @@ object PrayerTimesHelper {
             maghrib = 4
             isha = 2
         }
+        val zone = zone()
         val components = DateComponents(date.year, date.monthValue, date.dayOfMonth)
-        val pt = PrayerTimes(COORDS, components, params)
-        fun toLocal(d: Date): LocalDateTime = d.toInstant().atZone(ZONE).toLocalDateTime()
+        val pt = PrayerTimes(Coordinates(latitude, longitude), components, params)
+        fun toLocal(d: Date): LocalDateTime = d.toInstant().atZone(zone).toLocalDateTime()
         return DaySchedule(
             date = date,
             dayOfYear = date.dayOfYear,
@@ -65,9 +78,15 @@ object PrayerTimesHelper {
         )
     }
 
-    fun today(): DaySchedule = scheduleFor(LocalDate.now(ZONE))
+    /** Hitung jadwal memakai lokasi yang tersimpan (GPS / cadangan Banjarmasin). */
+    fun scheduleFor(context: Context, date: LocalDate): DaySchedule {
+        val loc = Prefs.getLocation(context)
+        return scheduleFor(date, loc.latitude, loc.longitude)
+    }
 
-    fun now(): LocalDateTime = LocalDateTime.now(ZONE)
+    fun today(context: Context): DaySchedule = scheduleFor(context, LocalDate.now(zone()))
 
-    fun toEpochMillis(dt: LocalDateTime): Long = dt.atZone(ZONE).toInstant().toEpochMilli()
+    fun now(): LocalDateTime = LocalDateTime.now(zone())
+
+    fun toEpochMillis(dt: LocalDateTime): Long = dt.atZone(zone()).toInstant().toEpochMilli()
 }
