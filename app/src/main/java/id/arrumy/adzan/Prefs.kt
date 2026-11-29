@@ -48,4 +48,19 @@ object Prefs {
             .putBoolean("loc_is_gps", location.isGps)
             .apply()
     }
+
+    // ---------- Izin lokasi (v1.5.5) ----------
+    // Menandai izin lokasi sudah pernah diminta, supaya bila izin ditolak
+    // permanen aplikasi tidak meminta ulang (lihat MainActivity
+    // .refreshLocation — guard app-store-compliance 29 Nov 2026).
+
+    fun wasLocationPermissionRequested(context: Context): Boolean {
+        return context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .getBoolean("loc_perm_requested", false)
+    }
+
+    fun setLocationPermissionRequested(context: Context, requested: Boolean) {
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean("loc_perm_requested", requested).apply()
+    }
 }
