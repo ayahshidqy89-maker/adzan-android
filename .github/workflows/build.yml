@@ -29,7 +29,8 @@ jobs:
 
       - name: Decode release keystore
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/arrumy-release.p12
+                    base64 -d app/arrumy-release.p12.enc.b64 > /tmp/arrumy-release.p12.enc
+                    openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/arrumy-release.p12.enc -out app/arrumy-release.p12 -pass pass:"${{ secrets.KEYSTORE_PASSWORD }}"
 
       - name: Build release APK
         run: gradle assembleRelease
