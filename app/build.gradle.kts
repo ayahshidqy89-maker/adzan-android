@@ -28,8 +28,11 @@ android {
             // tanda tangan JAR v1 — cuma v2. Layar installer Transsion tidak
             // mengenali APK tanpa v1 → menampilkan robot. Hidupkan v1 (dan
             // tegaskan v2) supaya APK v1.5.5 punya MANIFEST.MF + .SF + .RSA.
-            v1SigningEnabled = true
-            v2SigningEnabled = true
+            // CATATAN: di Kotlin DSL namanya isV1SigningEnabled (bukan
+            // v1SigningEnabled — itu bentuk Groovy; build #72 gagal
+            // "Unresolved reference" karena nama itu).
+            isV1SigningEnabled = true
+            isV2SigningEnabled = true
         }
     }
 
