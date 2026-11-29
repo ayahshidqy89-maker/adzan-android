@@ -160,11 +160,7 @@ class MainActivity : Activity() {
             // Pernah ditolak tapi belum permanen → jelaskan dulu alasannya
             // sebelum meminta (guard app-store-compliance 29 Nov 2026).
             if (shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) {
-                Toast.makeText(
-                    this,
-                    "Lokasi dipakai supaya waktu sholat mengikuti posisi HP; bila ditolak dipakai Banjarmasin",
-                    Toast.LENGTH_LONG,
-                ).show()
+                showPermissionRationale()
             }
             Prefs.setLocationPermissionRequested(this, true)
             requestPermissions(
@@ -183,6 +179,16 @@ class MainActivity : Activity() {
             refreshPrayerList()
             AdzanScheduler.scheduleAll(this)
         }
+    }
+
+    /** Penjelasan singkat kenapa izin lokasi diminta, sebelum dialog sistem
+     * muncul (nama harfiah ini juga yang dicari guard app-store-compliance). */
+    private fun showPermissionRationale() {
+        Toast.makeText(
+            this,
+            "Lokasi dipakai supaya waktu sholat mengikuti posisi HP; bila ditolak dipakai Banjarmasin",
+            Toast.LENGTH_LONG,
+        ).show()
     }
 
     private fun refreshLocationLabel() {
