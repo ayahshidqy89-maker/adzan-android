@@ -24,6 +24,12 @@ android {
             storePassword = System.getenv("KEYSTORE_PASSWORD")
             keyAlias = System.getenv("KEY_ALIAS") ?: "arrumy"
             keyPassword = System.getenv("KEY_PASSWORD")
+            // H3 (30 Nov 2026, banding NewPipe): APK v1.5.3/v1.5.4 TIDAK punya
+            // tanda tangan JAR v1 — cuma v2. Layar installer Transsion tidak
+            // mengenali APK tanpa v1 → menampilkan robot. Hidupkan v1 (dan
+            // tegaskan v2) supaya APK v1.5.5 punya MANIFEST.MF + .SF + .RSA.
+            v1SigningEnabled = true
+            v2SigningEnabled = true
         }
     }
 
