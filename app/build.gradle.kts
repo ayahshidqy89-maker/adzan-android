@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "id.arrumy.adzan"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "id.arrumy.adzan"
         minSdk = 24
-        targetSdk = 34
-        versionCode = 11
-        versionName = "1.5.4"
+        targetSdk = 36
+        versionCode = 12
+        versionName = "1.5.5"
     }
 
     signingConfigs {
@@ -29,7 +29,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Guard app-store-compliance (29 Nov 2026): R8 wajib aktif
+            // sebelum Feb 2027 (isMinifyEnabled + isShrinkResources).
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = signingConfigs.getByName("release")
         }
     }
