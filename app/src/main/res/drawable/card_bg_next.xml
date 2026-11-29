@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Latar kartu sholat berikutnya + kartu hero: gradien hijau terang ke
-     hijau kartu + garis emas 2dp — sorotan paling kuat di layar. -->
+<!-- Latar kartu sholat berikutnya + kartu hero v1.3: DIISI gradien zamrud
+     penuh (bukan cuma garis) — sorotan paling kuat di layar, sesuai mockup
+     referensi. Tanpa garis emas (mockup tanpa garis). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <gradient
@@ -8,5 +9,4 @@
         android:endColor="@color/arrumy_card_next"
         android:angle="270" />
     <corners android:radius="16dp" />
-    <stroke android:width="2dp" android:color="@color/arrumy_gold" />
 </shape>

@@ -6,8 +6,11 @@ import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -19,11 +22,9 @@ import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
+import android.view.ViewOutlineProvider
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import java.time.Duration
@@ -31,19 +32,21 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * Layar utama (v1.2, polish premium): hijau tua + emas Arrumy.
+ * Layar utama v1.3 — tata letak REFERENSI (disetujui Imron 29 Nov 2026,
+ * "Mantab", mockup hidden_files/icon-v12/mockup-ui-v13-font-L.png):
+ * palet terang modern (mint + zamrud + emas), grid 2 kolom, BUSUR HARI
+ * (5 titik, sholat berikutnya = titik emas menyala), kartu sholat
+ * berikutnya DIISI gradien zamrud, box Syuruq/Dhuha (sel grid ke-6),
+ * TANPA Tes Bunyi, NO SCROLL (muat 1 layar 720x1280).
  *
- * - Header bermerek: logo resmi Arrumy + "Adzan" + subjudul "WAKTU SHOLAT •
- *   ARRUMY" — identitas aplikasi langsung terlihat.
- * - Lokasi GPS: baris lokasi + lencana GPS/CADANGAN + tombol Perbarui lokasi.
- * - Kartu hero: label "SHOLAT BERIKUTNYA", nama + waktu, hitung mundur besar
- *   (angka tabular) + satuan jam/menit/detik, pembatas, muadzin.
- * - Daftar lima sholat dalam kartu; kartu berikutnya ditandai lencana
- *   "● BERIKUTNYA" + garis emas + gradien — bukan cuma garis.
- * - Tombol Tes Bunyi (gradien emas) + keterangan.
- * - Izin penting dikelompokkan dalam satu kartu (baris + pembatas);
- *   tombol aksi hanya tampil bila izin belum aktif.
- * - Latar layar gradien halus (bg_root) — kedalaman tanpa ramai.
+ * Font: Righteous (res/font/righteous.ttf, OFL) untuk SEMUA teks UI.
+ * Liberation Mono (Typeface.MONOSPACE) HANYA untuk hitung mundur + waktu
+ * di kartu grid + Syuruq/Dhuha. Waktu hero ("04:40") mengikuti mockup:
+ * Righteous tebal emas (bukan mono).
+ *
+ * Ikon hias mockup (pin lokasi, matahari per sholat, alarm/baterai/lonceng)
+ * TIDAK digambar di kode — teks, warna, susunan, dan semua informasi sudah
+ * mengikuti mockup; ikon adalah tugas aset terpisah bila Imron memintanya.
  *
  * Gerak: hitung mundur berdetak tiap detik (elemen hidup); kartu hero
  * memudar halus saat sholat berikutnya berganti. Tanpa animasi berlebihan.
@@ -53,23 +56,51 @@ class MainActivity : Activity() {
     private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var locationView: TextView
-    private lateinit var locationBadge: TextView
+    private lateinit var dayArcView: DayArcView
     private lateinit var nextNameView: TextView
+    private lateinit var nextDotView: TextView
     private lateinit var nextTimeView: TextView
     private lateinit var countdownView: TextView
     private lateinit var nextVoiceView: TextView
     private lateinit var heroCard: LinearLayout
-    private lateinit var exactAlarmValue: TextView
-    private lateinit var batteryValue: TextView
-    private lateinit var notifValue: TextView
-    private lateinit var exactAlarmButton: Button
-    private lateinit var batteryButton: Button
-    private lateinit var notifButton: Button
+    private lateinit var syuruqTimeView: TextView
+    private lateinit var dhuhaTimeView: TextView
+    private lateinit var alarmStatusView: TextView
+    private lateinit var batteryStatusView: TextView
+    private lateinit var notifStatusView: TextView
     private val rowCards = mutableListOf<LinearLayout>()
+    private val rowNameViews = mutableListOf<TextView>()
     private val rowTimeViews = mutableListOf<TextView>()
     private val rowVoiceViews = mutableListOf<TextView>()
-    private val rowBadgeViews = mutableListOf<TextView>()
+    private val rowToggles = mutableListOf<ToggleView>()
     private var lastNextIndex: Int = -1
+
+    /** Font Righteous (res/font/righteous.ttf). getFont butuh API 26+;
+     * di bawah itu jatuh ke DEFAULT supaya tidak crash (minSdk 24). */
+    private val righteousFont: Typeface by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                resources.getFont(R.font.righteous)
+            } catch (_: Exception) {
+                Typeface.DEFAULT
+            }
+        } else {
+            Typeface.DEFAULT
+        }
+    }
+
+    /** Terapkan Righteous ke satu TextView. Righteous hanya punya satu
+     * bobot (Regular) — gaya BOLD disintesis Android (fake bold), sama
+     * seperti render mockup yang memakai berkas yang sama untuk tebal. */
+    private fun TextView.setRighteous(bold: Boolean = false) {
+        setTypeface(righteousFont, if (bold) Typeface.BOLD else Typeface.NORMAL)
+    }
+
+    /** Mono tebal (tabular) — hitung mundur + waktu di kartu + Syuruq/Dhuha. */
+    private fun TextView.setMonoBold() {
+        typeface = Typeface.MONOSPACE
+        setTypeface(typeface, Typeface.BOLD)
+    }
 
     private val countdownRunnable = object : Runnable {
         override fun run() {
@@ -131,16 +162,10 @@ class MainActivity : Activity() {
     }
 
     private fun refreshLocationLabel() {
-        val loc = Prefs.getLocation(this)
-        if (loc.isGps) {
-            locationView.text = "Lokasi: ${loc.label}"
-            locationBadge.text = "GPS"
-            locationBadge.setTextColor(getColor(R.color.arrumy_gold))
-        } else {
-            locationView.text = "Lokasi: ${loc.label} (cadangan)"
-            locationBadge.text = "CADANGAN"
-            locationBadge.setTextColor(getColor(R.color.arrumy_warn))
-        }
+        // Mockup: hanya nama lokasi, tanpa awalan "Lokasi:" dan tanpa lencana
+        // GPS/CADANGAN (dihapus di mockup — redundan; labelnya sendiri sudah
+        // berasal dari GPS bila ada, atau cadangan Banjarmasin bila tidak).
+        locationView.text = Prefs.getLocation(this).label
     }
 
     // ---------- UI ----------
@@ -151,370 +176,373 @@ class MainActivity : Activity() {
         ).toInt()
 
     private fun buildUi() {
-        val gold = getColor(R.color.arrumy_gold)
-        val goldLight = getColor(R.color.arrumy_gold_light)
+        val emerald = getColor(R.color.arrumy_emerald)
+        val goldSoft = getColor(R.color.arrumy_gold_soft)
         val textColor = getColor(R.color.arrumy_text)
         val soft = getColor(R.color.arrumy_text_soft)
-        val onGold = getColor(R.color.arrumy_on_gold)
-        val line = getColor(R.color.arrumy_line)
+        val whiteSoft = getColor(R.color.arrumy_white_soft)
+        val white = Color.WHITE
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(24))
-        }
-        val scroll = ScrollView(this).apply {
             background = getDrawable(R.drawable.bg_root)
-            addView(root)
+            setPadding(dp(16), dp(8), dp(16), dp(8))
         }
 
-        // Header bermerek: logo Arrumy + judul + subjudul.
+        // Header bermerek: logo emas 48dp (sudut membulat 12dp) + judul.
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(4))
         }
         headerRow.addView(ImageView(this).apply {
-            setImageResource(R.mipmap.ic_launcher_foreground)
-            layoutParams = LinearLayout.LayoutParams(dp(72), dp(72))
+            setImageResource(R.mipmap.ic_launcher)
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
             contentDescription = "Logo Arrumy"
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(12).toFloat())
+                }
+            }
+            clipToOutline = true
         })
         val titleBlock = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setPadding(dp(12), 0, 0, 0)
+            setPadding(dp(10), 0, 0, 0)
         }
         titleBlock.addView(TextView(this).apply {
             this.text = "Adzan"
-            textSize = 28f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(gold)
+            textSize = 30f
+            setRighteous(bold = true)
+            setTextColor(emerald)
         })
         titleBlock.addView(TextView(this).apply {
-            this.text = "WAKTU SHOLAT • ARRUMY"
-            textSize = 11f
+            this.text = "WAKTU SHOLAT  •  ARRUMY"
+            textSize = 10f
+            setRighteous()
             setTextColor(soft)
             letterSpacing = 0.15f
             setPadding(0, dp(2), 0, 0)
         })
         headerRow.addView(titleBlock)
         root.addView(headerRow)
+        root.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(6),
+            )
+        })
 
-        // Baris lokasi + lencana GPS/CADANGAN + tombol perbarui.
+        // Baris lokasi: nama lokasi + tombol teks "Perbarui" (tanpa lencana).
         val locationRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(12), 0, dp(20))
         }
         locationView = TextView(this).apply {
-            textSize = 14f
-            setTextColor(soft)
+            textSize = 13f
+            setRighteous()
+            setTextColor(textColor)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         locationRow.addView(locationView)
-        locationBadge = TextView(this).apply {
-            textSize = 11f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(gold)
-            letterSpacing = 0.12f
-            background = getDrawable(R.drawable.btn_outline)
-            setPadding(dp(8), dp(4), dp(8), dp(4))
-            val badgeParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
-            )
-            badgeParams.marginEnd = dp(8)
-            layoutParams = badgeParams
-        }
-        locationRow.addView(locationBadge)
-        val refreshLocButton = Button(this).apply {
+        locationRow.addView(TextView(this).apply {
             this.text = "Perbarui"
-            textSize = 12f
-            setTextColor(gold)
-            background = getDrawable(R.drawable.btn_outline)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            minHeight = dp(40)
+            textSize = 11f
+            setRighteous(bold = true)
+            setTextColor(emerald)
+            setPadding(dp(8), dp(4), dp(8), dp(4))
             setOnClickListener { refreshLocation() }
-        }
-        locationRow.addView(refreshLocButton)
+        })
         root.addView(locationRow)
+        root.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(6),
+            )
+        })
 
-        // Kartu hero — sholat berikutnya.
+        // Kartu hero — sholat berikutnya (gradien zamrud + busur hari).
         heroCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = getDrawable(R.drawable.card_bg_next)
-            setPadding(dp(20), dp(18), dp(20), dp(20))
+            elevation = dp(4).toFloat()
+            setPadding(dp(16), dp(10), dp(16), dp(10))
             val heroParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
             )
-            heroParams.bottomMargin = dp(20)
+            heroParams.bottomMargin = dp(10)
             layoutParams = heroParams
         }
         heroCard.addView(TextView(this).apply {
             this.text = "SHOLAT BERIKUTNYA"
-            textSize = 11f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(gold)
+            textSize = 10f
+            setRighteous(bold = true)
+            setTextColor(goldSoft)
             letterSpacing = 0.18f
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, 0, 0, dp(6))
+            setPadding(0, 0, 0, dp(4))
         })
-        // Nama + waktu sholat berikutnya (satu baris, tengah).
+        dayArcView = DayArcView(this)
+        heroCard.addView(dayArcView)
+        // Nama + titik emas + waktu sholat berikutnya (satu baris, tengah).
         val nextRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, dp(4), 0, 0)
         }
         nextNameView = TextView(this).apply {
             textSize = 22f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(textColor)
+            setRighteous(bold = true)
+            setTextColor(white)
         }
         nextRow.addView(nextNameView)
-        nextRow.addView(TextView(this).apply {
+        nextDotView = TextView(this).apply {
             this.text = "  •  "
             textSize = 22f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(gold)
-        })
+            setRighteous(bold = true)
+            setTextColor(goldSoft)
+        }
+        nextRow.addView(nextDotView)
         nextTimeView = TextView(this).apply {
             textSize = 22f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(gold)
+            // Mockup: waktu hero Righteous tebal emas (bukan mono).
+            setRighteous(bold = true)
+            setTextColor(goldSoft)
         }
         nextRow.addView(nextTimeView)
         heroCard.addView(nextRow)
         countdownView = TextView(this).apply {
-            textSize = 48f
+            textSize = 40f
             // Monospace = angka tabular, lebar tidak berubah tiap detik.
-            typeface = Typeface.MONOSPACE
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(gold)
+            setMonoBold()
+            setTextColor(white)
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(6), 0, dp(2))
+            setPadding(0, dp(2), 0, 0)
         }
         heroCard.addView(countdownView)
-        heroCard.addView(TextView(this).apply {
-            this.text = "jam   •   menit   •   detik"
-            textSize = 11f
-            setTextColor(soft)
-            letterSpacing = 0.12f
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, 0, 0, dp(12))
-        })
-        // Pembatas tipis sebelum muadzin.
-        heroCard.addView(View(this).apply {
-            setBackgroundColor(line)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(1),
-            ).apply {
-                leftMargin = dp(8)
-                rightMargin = dp(8)
-                bottomMargin = dp(12)
-            }
-        })
         nextVoiceView = TextView(this).apply {
-            textSize = 14f
-            setTextColor(soft)
+            textSize = 12f
+            setRighteous()
+            setTextColor(whiteSoft)
             gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, dp(3), 0, 0)
         }
         heroCard.addView(nextVoiceView)
         root.addView(heroCard)
 
-        // Tombol Tes Bunyi — emas, penuh lebar + keterangan.
-        root.addView(Button(this).apply {
-            this.text = "Tes Bunyi"
-            textSize = 16f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(onGold)
-            background = getDrawable(R.drawable.btn_gold)
-            minHeight = dp(54)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
-            )
-            setOnClickListener { testSound() }
-        })
+        // Label seksi — huruf besar bertracking, abu-abu.
         root.addView(TextView(this).apply {
-            this.text = "Memutar suara adzan sholat berikutnya"
-            textSize = 12f
+            this.text = "JADWAL HARI INI"
+            textSize = 10f
+            setRighteous(bold = true)
             setTextColor(soft)
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(8), 0, 0)
+            letterSpacing = 0.12f
+            setPadding(0, 0, 0, dp(6))
         })
 
-        // Daftar lima sholat.
-        root.addView(TextView(this).apply {
-            this.text = "Jadwal hari ini"
-            textSize = 18f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(textColor)
-            setPadding(0, dp(24), 0, dp(12))
-        })
-        for (i in 0..4) {
-            val card = LinearLayout(this).apply {
+        // GRID 2 kolom x 3 baris: 5 sholat + box Syuruq/Dhuha (sel ke-6).
+        // TANPA Tes Bunyi (dihapus — perintah Imron 29 Nov 07:38).
+        for (row in 0..2) {
+            val gridRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                background = getDrawable(R.drawable.card_bg)
-                setPadding(dp(16), dp(14), dp(16), dp(14))
                 val params = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
                 )
-                params.bottomMargin = dp(12)
+                if (row < 2) params.bottomMargin = dp(8)
                 layoutParams = params
             }
-            val left = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            val badgeView = TextView(this).apply {
-                this.text = "● BERIKUTNYA"
-                textSize = 10f
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(gold)
-                letterSpacing = 0.12f
-                visibility = View.GONE
-                setPadding(0, 0, 0, dp(2))
-            }
-            left.addView(badgeView)
-            val nameView = TextView(this).apply {
-                this.text = AdzanScheduler.PRAYER_NAMES[i]
-                textSize = 16f
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(textColor)
-            }
-            left.addView(nameView)
-            val voiceView = TextView(this).apply {
-                textSize = 12f
-                setTextColor(soft)
-                setPadding(0, dp(2), 0, 0)
-            }
-            left.addView(voiceView)
-            val timeView = TextView(this).apply {
-                textSize = 20f
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(textColor)
-                gravity = Gravity.CENTER
-                setPadding(dp(8), 0, dp(8), 0)
-            }
-            val toggle = Switch(this).apply {
-                isChecked = Prefs.isEnabled(this@MainActivity, i)
-                // Warna toggle selaras tema: emas terang saat aktif, rel lebih
-                // terang supaya tombolnya terbaca (bukan cuma titik emas).
-                thumbTintList = ColorStateList(
-                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(goldLight, Color.parseColor("#B8CFC2")),
+            for (col in 0..1) {
+                val idx = row * 2 + col
+                val cell = if (idx < 5) buildPrayerCell(idx) else buildSyuruqCell()
+                val cellParams = LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.MATCH_PARENT, 1f,
                 )
-                trackTintList = ColorStateList(
-                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(Color.parseColor("#A9861F"), Color.parseColor("#3A6B52")),
-                )
-                minHeight = dp(48)
-                setOnCheckedChangeListener { _, checked ->
-                    Prefs.setEnabled(this@MainActivity, i, checked)
-                    AdzanScheduler.scheduleAll(this@MainActivity)
-                    refreshPrayerList()
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Adzan ${AdzanScheduler.PRAYER_NAMES[i]} ${if (checked) "diaktifkan" else "dimatikan"}",
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
+                if (col == 0) cellParams.marginEnd = dp(8)
+                cell.layoutParams = cellParams
+                gridRow.addView(cell)
             }
-            card.addView(left)
-            card.addView(timeView)
-            card.addView(toggle)
-            root.addView(card)
-            rowCards.add(card)
-            rowTimeViews.add(timeView)
-            rowVoiceViews.add(voiceView)
-            rowBadgeViews.add(badgeView)
+            root.addView(gridRow)
         }
+        root.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(10),
+            )
+        })
 
-        // Izin penting — dikelompokkan dalam satu kartu.
-        root.addView(TextView(this).apply {
-            this.text = "Izin penting"
-            textSize = 18f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(textColor)
-            setPadding(0, dp(20), 0, dp(2))
-        })
-        root.addView(TextView(this).apply {
-            this.text = "Supaya adzan tetap bunyi walau HP tidur"
-            textSize = 12f
-            setTextColor(soft)
-            setPadding(0, 0, 0, dp(12))
-        })
+        // Izin: SATU baris ringkas — Alarm | Baterai | Notifikasi + status.
+        // Ketuk segmen untuk membuka pengaturan bila izin belum aktif.
         val permCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = getDrawable(R.drawable.card_bg)
-            setPadding(dp(16), dp(8), dp(16), dp(8))
-        }
-        val alarmRow = buildPermissionRow("Alarm tepat waktu", "Aktifkan") { openExactAlarmSettings() }
-        exactAlarmValue = alarmRow.second
-        exactAlarmButton = alarmRow.third
-        permCard.addView(alarmRow.first)
-        permCard.addView(dividerView())
-        val batteryRow = buildPermissionRow("Abaikan optimasi baterai", "Izinkan") { openBatterySettings() }
-        batteryValue = batteryRow.second
-        batteryButton = batteryRow.third
-        permCard.addView(batteryRow.first)
-        permCard.addView(dividerView())
-        val notifRow = buildPermissionRow("Notifikasi", "Aktifkan") { requestNotificationPermissionIfNeeded() }
-        notifValue = notifRow.second
-        notifButton = notifRow.third
-        permCard.addView(notifRow.first)
-        root.addView(permCard)
-        root.addView(TextView(this).apply {
-            this.text = "Catatan: bila alarm tepat waktu tidak diaktifkan, adzan bisa terlambat. " +
-                "Bila optimasi baterai tidak diabaikan, sistem bisa menunda adzan saat HP tidur."
-            textSize = 12f
-            setTextColor(soft)
-            setPadding(0, dp(16), 0, 0)
-        })
-
-        setContentView(scroll)
-    }
-
-    /** Satu baris izin: judul + nilai dinamis + tombol aksi ringkas. */
-    private fun buildPermissionRow(
-        title: String,
-        buttonLabel: String,
-        onClick: () -> Unit,
-    ): Triple<LinearLayout, TextView, Button> {
-        val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(10), 0, dp(10))
+            background = getDrawable(R.drawable.card_bg)
+            elevation = dp(2).toFloat()
+            setPadding(dp(8), 0, dp(8), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(34),
+            )
         }
-        val left = LinearLayout(this).apply {
+        alarmStatusView = addPermSegment(permCard, "Alarm") { openExactAlarmSettings() }
+        permCard.addView(permDivider())
+        batteryStatusView = addPermSegment(permCard, "Baterai") { openBatterySettings() }
+        permCard.addView(permDivider())
+        notifStatusView = addPermSegment(permCard, "Notifikasi") { requestNotificationPermissionIfNeeded() }
+        root.addView(permCard)
+        root.addView(TextView(this).apply {
+            this.text = "Bila alarm tidak aktif, adzan bisa terlambat."
+            textSize = 11f
+            setRighteous()
+            setTextColor(soft)
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, dp(6), 0, 0)
+        })
+
+        // NO SCROLL (mockup muat 1 layar 720x1280) — root langsung jadi konten.
+        setContentView(root)
+    }
+
+    /** Satu sel kartu sholat di grid: waktu (kanan atas) + nama & toggle +
+     * suara muadzin. Warna menyesuaikan kartu terisi/putih (lihat
+     * refreshPrayerList). */
+    private fun buildPrayerCell(index: Int): LinearLayout {
+        val cell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            background = getDrawable(R.drawable.card_bg)
+            elevation = dp(2).toFloat()
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        val timeView = TextView(this).apply {
+            textSize = 15f
+            setMonoBold()
+            setTextColor(getColor(R.color.arrumy_emerald))
+            gravity = Gravity.END
+        }
+        cell.addView(timeView)
+        val middleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, 0)
+        }
+        val nameView = TextView(this).apply {
+            this.text = AdzanScheduler.PRAYER_NAMES[index]
+            textSize = 15f
+            setRighteous(bold = true)
+            setTextColor(getColor(R.color.arrumy_text))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        left.addView(TextView(this).apply {
-            this.text = title
-            textSize = 14f
-            setTextColor(getColor(R.color.arrumy_text))
-        })
-        val valueView = TextView(this).apply {
-            textSize = 12f
+        middleRow.addView(nameView)
+        val toggle = ToggleView(this).apply {
+            isOn = Prefs.isEnabled(this@MainActivity, index)
+            onToggle = { checked ->
+                Prefs.setEnabled(this@MainActivity, index, checked)
+                AdzanScheduler.scheduleAll(this@MainActivity)
+                refreshPrayerList()
+                Toast.makeText(
+                    this@MainActivity,
+                    "Adzan ${AdzanScheduler.PRAYER_NAMES[index]} ${if (checked) "diaktifkan" else "dimatikan"}",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+        middleRow.addView(toggle)
+        cell.addView(middleRow)
+        val voiceView = TextView(this).apply {
+            textSize = 9f
+            setRighteous()
             setTextColor(getColor(R.color.arrumy_text_soft))
             setPadding(0, dp(2), 0, 0)
         }
-        left.addView(valueView)
-        row.addView(left)
-        val button = Button(this).apply {
-            text = buttonLabel
-            textSize = 12f
-            setTextColor(getColor(R.color.arrumy_gold))
-            background = getDrawable(R.drawable.btn_outline)
-            minHeight = dp(40)
-            setPadding(dp(14), dp(6), dp(14), dp(6))
-            setOnClickListener { onClick() }
-        }
-        row.addView(button)
-        return Triple(row, valueView, button)
+        cell.addView(voiceView)
+        rowCards.add(cell)
+        rowNameViews.add(nameView)
+        rowTimeViews.add(timeView)
+        rowVoiceViews.add(voiceView)
+        rowToggles.add(toggle)
+        return cell
     }
 
-    /** Pembatas tipis antar-baris dalam kartu izin. */
+    /** Sel ke-6 grid: box Syuruq + Dhuha (dua baris + pembatas rambut). */
+    private fun buildSyuruqCell(): LinearLayout {
+        val cell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = getDrawable(R.drawable.card_bg)
+            elevation = dp(2).toFloat()
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+        }
+        syuruqTimeView = TextView(this).apply {
+            textSize = 15f
+            setMonoBold()
+            setTextColor(getColor(R.color.arrumy_emerald))
+        }
+        dhuhaTimeView = TextView(this).apply {
+            textSize = 15f
+            setMonoBold()
+            setTextColor(getColor(R.color.arrumy_emerald))
+        }
+        cell.addView(syuruqRow("Syuruq", syuruqTimeView))
+        cell.addView(dividerView())
+        cell.addView(syuruqRow("Dhuha", dhuhaTimeView))
+        return cell
+    }
+
+    /** Satu baris Syuruq/Dhuha: nama (kiri) + waktu mono (kanan). */
+    private fun syuruqRow(name: String, timeView: TextView): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f,
+            )
+            addView(TextView(this@MainActivity).apply {
+                this.text = name
+                textSize = 15f
+                setRighteous(bold = true)
+                setTextColor(getColor(R.color.arrumy_text))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            addView(timeView)
+        }
+    }
+
+    /** Satu segmen baris izin: label + status (✓/!). Mengembalikan
+     * TextView status supaya refreshPermissionViews bisa memperbaruinya. */
+    private fun addPermSegment(
+        parent: LinearLayout,
+        label: String,
+        onClick: () -> Unit,
+    ): TextView {
+        lateinit var statusView: TextView
+        val segment = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        segment.addView(TextView(this).apply {
+            this.text = label
+            textSize = 11f
+            setRighteous(bold = true)
+            setTextColor(getColor(R.color.arrumy_text))
+        })
+        statusView = TextView(this).apply {
+            textSize = 11f
+            setRighteous(bold = true)
+            setTextColor(getColor(R.color.arrumy_ok))
+            setPadding(dp(4), 0, 0, 0)
+        }
+        segment.addView(statusView)
+        parent.addView(segment)
+        return statusView
+    }
+
+    /** Pembatas vertikal antar-segmen baris izin. */
+    private fun permDivider(): View = View(this).apply {
+        setBackgroundColor(getColor(R.color.arrumy_line))
+        layoutParams = LinearLayout.LayoutParams(dp(1), dp(16)).apply {
+            gravity = Gravity.CENTER_VERTICAL
+        }
+    }
+
+    /** Pembatas tipis horizontal (antar-baris Syuruq/Dhuha). */
     private fun dividerView(): View = View(this).apply {
         setBackgroundColor(getColor(R.color.arrumy_line))
         layoutParams = LinearLayout.LayoutParams(
@@ -527,30 +555,48 @@ class MainActivity : Activity() {
     private fun refreshPrayerList() {
         val today = PrayerTimesHelper.today(this)
         val next = AdzanScheduler.nextPrayer(this)
+        val emerald = getColor(R.color.arrumy_emerald)
+        val textColor = getColor(R.color.arrumy_text)
+        val soft = getColor(R.color.arrumy_text_soft)
+        val whiteSoft = getColor(R.color.arrumy_white_soft)
+        val white = Color.WHITE
         for (i in 0..4) {
             rowTimeViews[i].text = today.times[i].format(timeFmt)
             val voiceNumber = VoiceStore.voiceNumberFor(i, today.dayOfYear)
             val voice = VoiceStore.voiceByNumber(voiceNumber)
             rowVoiceViews[i].text = voice.display
-            // Sorot kartu sholat berikutnya: garis emas + lencana.
+            // Sorot kartu sholat berikutnya: DIISI gradien zamrud (bukan
+            // cuma garis) + teks putih. Tanpa pil "BERIKUTNYA" — kartu
+            // terisi + hero + titik emas di busur sudah menandainya
+            // (sesuai mockup referensi).
             val isNext = next != null && next.index == i
             rowCards[i].background = getDrawable(
                 if (isNext) R.drawable.card_bg_next else R.drawable.card_bg,
             )
-            rowBadgeViews[i].visibility = if (isNext) View.VISIBLE else View.GONE
+            rowNameViews[i].setTextColor(if (isNext) white else textColor)
+            rowVoiceViews[i].setTextColor(if (isNext) whiteSoft else soft)
+            rowTimeViews[i].setTextColor(if (isNext) white else emerald)
+            rowToggles[i].filled = isNext
+            rowToggles[i].isOn = Prefs.isEnabled(this, i)
         }
+        syuruqTimeView.text = today.sunrise.format(timeFmt)
+        dhuhaTimeView.text = today.dhuha.format(timeFmt)
+        dayArcView.nextIndex = next?.index ?: -1
     }
 
     private fun updateNextPrayer() {
         val next = AdzanScheduler.nextPrayer(this)
         if (next == null) {
             nextNameView.text = "Semua adzan hari ini sudah lewat"
+            nextDotView.visibility = View.GONE
             nextTimeView.text = ""
             countdownView.text = ""
             nextVoiceView.text = ""
+            dayArcView.nextIndex = -1
             lastNextIndex = -1
             return
         }
+        nextDotView.visibility = View.VISIBLE
         val name = AdzanScheduler.PRAYER_NAMES[next.index]
         nextNameView.text = name
         nextTimeView.text = next.time.format(timeFmt)
@@ -564,6 +610,7 @@ class MainActivity : Activity() {
         val voiceNumber = VoiceStore.voiceNumberFor(next.index, next.dayOfYear)
         val voice = VoiceStore.voiceByNumber(voiceNumber)
         nextVoiceView.text = "Muadzin: ${voice.display}"
+        dayArcView.nextIndex = next.index
         // Gerak halus: kartu hero memudar masuk saat sholat berikutnya berganti.
         if (next.index != lastNextIndex) {
             lastNextIndex = next.index
@@ -571,24 +618,6 @@ class MainActivity : Activity() {
             heroCard.animate().alpha(1f).setDuration(400).start()
             refreshPrayerList()
         }
-    }
-
-    private fun testSound() {
-        val next = AdzanScheduler.nextPrayer(this) ?: run {
-            Toast.makeText(this, "Tidak ada sholat berikutnya", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val voiceNumber = VoiceStore.voiceNumberFor(next.index, next.dayOfYear)
-        val intent = Intent(this, AdzanService::class.java).apply {
-            putExtra(AdzanService.EXTRA_TEST_VOICE, voiceNumber)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent)
-        } else {
-            startService(intent)
-        }
-        val voice = VoiceStore.voiceByNumber(voiceNumber)
-        Toast.makeText(this, "Memutar: ${voice.display}", Toast.LENGTH_SHORT).show()
     }
 
     // ---------- Izin ----------
@@ -602,16 +631,14 @@ class MainActivity : Activity() {
         } else {
             true
         }
-        exactAlarmValue.text = if (canExact) "AKTIF" else "BELUM AKTIF — adzan bisa terlambat"
-        exactAlarmValue.setTextColor(if (canExact) okColor else warnColor)
-        exactAlarmButton.visibility = if (canExact) View.GONE else View.VISIBLE
+        alarmStatusView.text = if (canExact) "✓" else "!"
+        alarmStatusView.setTextColor(if (canExact) okColor else warnColor)
 
         // Optimasi baterai.
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         val ignoring = pm.isIgnoringBatteryOptimizations(packageName)
-        batteryValue.text = if (ignoring) "AKTIF" else "BELUM — sistem bisa menunda adzan"
-        batteryValue.setTextColor(if (ignoring) okColor else warnColor)
-        batteryButton.visibility = if (ignoring) View.GONE else View.VISIBLE
+        batteryStatusView.text = if (ignoring) "✓" else "!"
+        batteryStatusView.setTextColor(if (ignoring) okColor else warnColor)
 
         // Notifikasi (Android 13+).
         val notifOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -619,9 +646,8 @@ class MainActivity : Activity() {
         } else {
             true
         }
-        notifValue.text = if (notifOk) "AKTIF" else "BELUM AKTIF"
-        notifValue.setTextColor(if (notifOk) okColor else warnColor)
-        notifButton.visibility = if (notifOk) View.GONE else View.VISIBLE
+        notifStatusView.text = if (notifOk) "✓" else "!"
+        notifStatusView.setTextColor(if (notifOk) okColor else warnColor)
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -679,6 +705,137 @@ class MainActivity : Activity() {
                 }
             }
             else -> refreshPermissionViews()
+        }
+    }
+
+    /**
+     * Busur hari di hero: garis sinus tipis + 5 titik (Subuh..Isya).
+     * Sholat berikutnya = titik emas + cincin glow; sisanya putih.
+     * Mengikuti mockup: lebar busur = lebar hero - 2x28dp, amplitudo 14dp,
+     * tinggi view 36dp (ruang untuk cincin supaya tidak terpotong).
+     */
+    private class DayArcView(context: Context) : View(context) {
+        var nextIndex: Int = -1
+            set(value) {
+                field = value
+                invalidate()
+            }
+
+        private val density = resources.displayMetrics.density
+        private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            alpha = 110
+            strokeWidth = 2f * density
+            style = Paint.Style.STROKE
+        }
+        private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+        private val goldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = context.getColor(R.color.arrumy_gold_soft)
+            style = Paint.Style.FILL
+        }
+        private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = context.getColor(R.color.arrumy_gold_soft)
+            style = Paint.Style.STROKE
+            strokeWidth = 2f * density
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (36 * density).toInt())
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val x0 = 28f * density
+            val x1 = w - 28f * density
+            val amp = 14f * density
+            val baseY = h - 8f * density
+            val path = Path()
+            for (i in 0..48) {
+                val t = i / 48f
+                val x = x0 + (x1 - x0) * t
+                val y = baseY - amp * Math.sin(Math.PI * t).toFloat()
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            canvas.drawPath(path, linePaint)
+            for (i in 0..4) {
+                val t = i / 4f
+                val x = x0 + (x1 - x0) * t
+                val y = baseY - amp * Math.sin(Math.PI * t).toFloat()
+                if (i == nextIndex) {
+                    canvas.drawCircle(x, y, 8f * density, ringPaint)
+                    canvas.drawCircle(x, y, 5f * density, goldPaint)
+                } else {
+                    canvas.drawCircle(x, y, 4f * density, dotPaint)
+                }
+            }
+        }
+    }
+
+    /**
+     * Toggle on/off 36x22dp sesuai mockup (Switch bawaan terlalu besar).
+     * Warna: aktif di kartu putih = track zamrud terang + knob putih;
+     * aktif di kartu terisi = track putih + knob zamrud; mati = track
+     * abu-abu (kartu putih) / putih transparan (kartu terisi).
+     */
+    private class ToggleView(context: Context) : View(context) {
+        var isOn: Boolean = false
+            set(value) {
+                field = value
+                invalidate()
+            }
+        var filled: Boolean = false
+            set(value) {
+                field = value
+                invalidate()
+            }
+        var onToggle: ((Boolean) -> Unit)? = null
+
+        private val density = resources.displayMetrics.density
+
+        init {
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                isOn = !isOn
+                onToggle?.invoke(isOn)
+            }
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            setMeasuredDimension((36 * density).toInt(), (22 * density).toInt())
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+            val knobPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+            when {
+                isOn && filled -> {
+                    trackPaint.color = Color.WHITE
+                    knobPaint.color = context.getColor(R.color.arrumy_emerald)
+                }
+                isOn -> {
+                    trackPaint.color = context.getColor(R.color.arrumy_emerald_bright)
+                    knobPaint.color = Color.WHITE
+                }
+                filled -> {
+                    trackPaint.color = Color.argb(102, 255, 255, 255)
+                    knobPaint.color = Color.WHITE
+                }
+                else -> {
+                    trackPaint.color = Color.parseColor("#C8D8CF")
+                    knobPaint.color = Color.WHITE
+                }
+            }
+            canvas.drawRoundRect(0f, 0f, w, h, h / 2f, h / 2f, trackPaint)
+            val r = h / 2f - 2f * density
+            val cx = if (isOn) w - h / 2f else h / 2f
+            canvas.drawCircle(cx, h / 2f, r, knobPaint)
         }
     }
 }

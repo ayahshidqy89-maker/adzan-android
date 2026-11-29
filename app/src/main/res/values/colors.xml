@@ -1,38 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Palet Arrumy — hijau tua + emas, tenang dan elegan (v1.2). -->
-    <!-- Latar utama layar (atas gradien bg_root) -->
-    <color name="arrumy_bg">#0A2E23</color>
-    <!-- Latar utama layar (bawah gradien bg_root — lebih dalam) -->
-    <color name="arrumy_bg_deep">#071F18</color>
-    <!-- Latar kartu (sedikit lebih terang dari latar) -->
-    <color name="arrumy_card">#123F2F</color>
-    <!-- Kartu sholat berikutnya (disorot) -->
-    <color name="arrumy_card_next">#164732</color>
-    <!-- Kartu hero — atas gradien (lebih terang, berkilau halus) -->
-    <color name="arrumy_hero_top">#1A5240</color>
-    <!-- Emas Arrumy (aksen, tombol utama, hitung mundur) -->
-    <color name="arrumy_gold">#C9A227</color>
+    <!-- Palet Arrumy v1.3 — TERANG modern (mockup referensi, disetujui Imron
+         29 Nov 2026 "Mantab"): mint + zamrud + emas terang. Menggantikan
+         palet gelap v1.2 (hijau tua + teks krem). -->
+    <!-- Latar utama layar (mint) -->
+    <color name="arrumy_bg">#F2F7F4</color>
+    <!-- Latar utama layar (bawah gradien bg_root — mint sedikit lebih dalam) -->
+    <color name="arrumy_bg_deep">#E9F1EC</color>
+    <!-- Latar kartu (putih) -->
+    <color name="arrumy_card">#FFFFFF</color>
+    <!-- Kartu sholat berikutnya / hero — ujung bawah gradien (zamrud terang) -->
+    <color name="arrumy_card_next">#12A97C</color>
+    <!-- Kartu hero — ujung atas gradien (zamrud lebih dalam) -->
+    <color name="arrumy_hero_top">#0C6B52</color>
+    <!-- Zamrud utama (judul, tombol teks, waktu di kartu putih, toggle) -->
+    <color name="arrumy_emerald">#0E7A5F</color>
+    <!-- Zamrud terang (track toggle aktif di kartu putih, centang izin) -->
+    <color name="arrumy_emerald_bright">#10B981</color>
+    <!-- Emas Arrumy (aksen di atas zamrud: label hero, waktu hero, busur) -->
+    <color name="arrumy_gold">#F2C200</color>
     <color name="arrumy_gold_dark">#A9861F</color>
-    <!-- Emas terang (aksen kecil, thumb toggle aktif) -->
+    <!-- Emas terang (aksen kecil) -->
     <color name="arrumy_gold_light">#E8C86A</color>
-    <!-- Teks utama di atas hijau tua -->
-    <color name="arrumy_text">#F4F1E6</color>
+    <!-- Emas lembut (label hero, waktu hero, titik emas busur — di atas zamrud) -->
+    <color name="arrumy_gold_soft">#FFD34D</color>
+    <!-- Teks utama di atas mint/putih -->
+    <color name="arrumy_text">#14302A</color>
     <!-- Teks sekunder (keterangan, nama muadzin) -->
-    <color name="arrumy_text_soft">#B8CFC2</color>
+    <color name="arrumy_text_soft">#5F7D70</color>
+    <!-- Teks lembut di atas zamrud (muadzin hero, suara di kartu terisi) -->
+    <color name="arrumy_white_soft">#EBF5F0</color>
     <!-- Garis pemisah halus -->
-    <color name="arrumy_line">#2A5A44</color>
+    <color name="arrumy_line">#E2ECE6</color>
     <!-- Teks di atas tombol emas -->
-    <color name="arrumy_on_gold">#1A2E22</color>
-    <!-- Status aktif (hijau terang) -->
-    <color name="arrumy_ok">#7BC8A4</color>
-    <!-- Status belum aktif (kuning lembut) -->
-    <color name="arrumy_warn">#E8C86A</color>
+    <color name="arrumy_on_gold">#1E2A24</color>
+    <!-- Status aktif (hijau zamrud, terbaca di atas putih) -->
+    <color name="arrumy_ok">#0E7A5F</color>
+    <!-- Status belum aktif (kuning gelap, terbaca di atas putih) -->
+    <color name="arrumy_warn">#B7791F</color>
 
-    <!-- Latar ikon launcher (adaptive icon) — emerald kaya v1.2.
-         Dipilih dari render 4 kandidat (lihat hidden_files/icon-v12/):
-         #0B3D2E terlalu gelap/muram, krem menghilangkan bukit putih logo,
-         medallion tidak terlihat di launcher bermask lingkaran (punya Imron).
-         #0E5A3E: ketiga warna logo (toska/putih/emas) menonjol + mudah dikenali. -->
-    <color name="ic_launcher_background">#0E5A3E</color>
+    <!-- Latar ikon launcher — EMAS v1.3 (pilihan Imron, opsi D).
+         Logo Gemini asli menonjol di atas emas; latar gelap v1.1/v1.2
+         menenggelamkan logo (hijau di atas hijau). -->
+    <color name="ic_launcher_background">#E8C86A</color>
 </resources>

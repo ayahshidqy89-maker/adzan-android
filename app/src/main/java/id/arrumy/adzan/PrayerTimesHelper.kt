@@ -50,6 +50,10 @@ object PrayerTimesHelper {
         val dayOfYear: Int,
         /** Urutan: Subuh, Dzuhur, Ashar, Maghrib, Isya. */
         val times: List<LocalDateTime>,
+        /** Syuruq (matahari terbit; sudah kena offset sunrise -4). */
+        val sunrise: LocalDateTime,
+        /** Dhuha = Syuruq + 15 menit (matahari setinggi tombak, patokan Kemenag). */
+        val dhuha: LocalDateTime,
     )
 
     /** Hitung jadwal untuk satu tanggal + satu lokasi. */
@@ -71,10 +75,15 @@ object PrayerTimesHelper {
         val components = DateComponents(date.year, date.monthValue, date.dayOfMonth)
         val pt = PrayerTimes(Coordinates(latitude, longitude), components, params)
         fun toLocal(d: Date): LocalDateTime = d.toInstant().atZone(zone).toLocalDateTime()
+        val sunrise = toLocal(pt.sunrise)
         return DaySchedule(
             date = date,
             dayOfYear = date.dayOfYear,
             times = listOf(toLocal(pt.fajr), toLocal(pt.dhuhr), toLocal(pt.asr), toLocal(pt.maghrib), toLocal(pt.isha)),
+            sunrise = sunrise,
+            // Dhuha = Syuruq + 15 menit. Terverifikasi lawan adhanpy
+            // (29 Nov 2026, Banjarmasin): Syuruq 05:57 -> Dhuha 06:12.
+            dhuha = sunrise.plusMinutes(15),
         )
     }
 

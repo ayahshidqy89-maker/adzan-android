@@ -22,7 +22,7 @@
     <application
         android:label="Adzan"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.Light">
         <activity
             android:name=".MainActivity"

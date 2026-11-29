@@ -11,13 +11,26 @@ android {
         applicationId = "id.arrumy.adzan"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.2"
+        versionCode = 5
+        versionName = "1.3"
+    }
+
+    signingConfigs {
+        // Kunci release Arrumy (PKCS12, alias "arrumy") — diisi workflow dari
+        // GitHub Secrets (KEYSTORE_BASE64 → KEYSTORE_PATH, KEYSTORE_PASSWORD,
+        // KEY_ALIAS, KEY_PASSWORD). Tanpa keystore, build release gagal.
+        create("release") {
+            storeFile = file(System.getenv("KEYSTORE_PATH") ?: "arrumy-release.p12")
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("KEY_ALIAS") ?: "arrumy"
+            keyPassword = System.getenv("KEY_PASSWORD")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
