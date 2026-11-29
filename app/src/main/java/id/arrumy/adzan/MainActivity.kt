@@ -143,6 +143,30 @@ class MainActivity : Activity() {
 
     private fun refreshLocation() {
         if (!LocationHelper.hasPermission(this)) {
+            // Ditolak permanen (sudah pernah diminta + sistem tidak lagi
+            // menampilkan dialog) → JANGAN minta ulang; tetap cadangan
+            // Banjarmasin dan beri tahu cara mengaktifkannya.
+            if (Prefs.wasLocationPermissionRequested(this) &&
+                !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+            ) {
+                Toast.makeText(
+                    this,
+                    "Izin lokasi dimatikan — waktu sholat memakai Banjarmasin, aktifkan di Pengaturan bila perlu",
+                    Toast.LENGTH_LONG,
+                ).show()
+                refreshLocationLabel()
+                return
+            }
+            // Pernah ditolak tapi belum permanen → jelaskan dulu alasannya
+            // sebelum meminta (guard app-store-compliance 29 Nov 2026).
+            if (shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                Toast.makeText(
+                    this,
+                    "Lokasi dipakai supaya waktu sholat mengikuti posisi HP; bila ditolak dipakai Banjarmasin",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+            Prefs.setLocationPermissionRequested(this, true)
             requestPermissions(
                 arrayOf(
                     Manifest.permission.ACCESS_FINE_LOCATION,
