@@ -170,6 +170,30 @@ class MainActivity : Activity() {
 
     // ---------- UI ----------
 
+    /** Tanggal Masehi hari ini, Indonesia: "Ahad, 29 November 2026". */
+    private fun masehiDateString(): String {
+        val now = java.time.LocalDate.now()
+        val days = arrayOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Ahad")
+        val months = arrayOf(
+            "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+            "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+        )
+        return "${days[now.dayOfWeek.value - 1]}, ${now.dayOfMonth} ${months[now.monthValue - 1]} ${now.year}"
+    }
+
+    /** Tanggal Hijriah hari ini (kalender sipil): "10 Jumadil Akhir 1448 H". */
+    private fun hijriDateString(): String {
+        val cal = android.icu.util.IslamicCalendar()
+        val months = arrayOf(
+            "Muharram", "Safar", "Rabiul Awal", "Rabiul Akhir", "Jumadil Awal",
+            "Jumadil Akhir", "Rajab", "Sya'ban", "Ramadan", "Syawal", "Zulkaidah", "Zulhijah",
+        )
+        val day = cal.get(android.icu.util.Calendar.DAY_OF_MONTH)
+        val month = cal.get(android.icu.util.Calendar.MONTH)
+        val year = cal.get(android.icu.util.Calendar.YEAR)
+        return "$day ${months[month]} $year H"
+    }
+
     private fun dp(value: Int): Int =
         TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics,
@@ -265,7 +289,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             background = getDrawable(R.drawable.card_bg_next)
             elevation = dp(4).toFloat()
-            setPadding(dp(16), dp(10), dp(16), dp(10))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
             val heroParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
             )
@@ -344,8 +368,10 @@ class MainActivity : Activity() {
         for (row in 0..2) {
             val gridRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
+                // Baris grid MENGEMBANG (bobot 1) supaya isi layar memenuhi
+                // layar tinggi tanpa ruang kosong di bawah (Imron 29 Nov).
                 val params = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f,
                 )
                 if (row < 2) params.bottomMargin = dp(8)
                 layoutParams = params
@@ -395,6 +421,35 @@ class MainActivity : Activity() {
             setPadding(0, dp(6), 0, 0)
         })
 
+        // Kartu tanggal — Masehi + Hijriah (mengisi ruang bawah layar
+        // tinggi; Imron 29 Nov: "kalo memang perlu tambahi, tambahi ja").
+        val dateCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = getDrawable(R.drawable.card_bg)
+            elevation = dp(2).toFloat()
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) }
+        }
+        dateCard.addView(TextView(this).apply {
+            text = masehiDateString()
+            textSize = 13f
+            setRighteous(bold = true)
+            setTextColor(textColor)
+            gravity = Gravity.CENTER_HORIZONTAL
+        })
+        dateCard.addView(TextView(this).apply {
+            text = hijriDateString()
+            textSize = 12f
+            setRighteous()
+            setTextColor(emerald)
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, dp(2), 0, 0)
+        })
+        root.addView(dateCard)
+
         // NO SCROLL (mockup muat 1 layar 720x1280) — root langsung jadi konten.
         setContentView(root)
     }
@@ -405,6 +460,7 @@ class MainActivity : Activity() {
     private fun buildPrayerCell(index: Int): LinearLayout {
         val cell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
             background = getDrawable(R.drawable.card_bg)
             elevation = dp(2).toFloat()
             setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -463,6 +519,7 @@ class MainActivity : Activity() {
     private fun buildSyuruqCell(): LinearLayout {
         val cell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
             background = getDrawable(R.drawable.card_bg)
             elevation = dp(2).toFloat()
             setPadding(dp(12), dp(6), dp(12), dp(6))
