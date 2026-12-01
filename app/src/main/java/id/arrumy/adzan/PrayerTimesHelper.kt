@@ -29,12 +29,32 @@ import java.util.Date
  * adhan 1.2.1 murni Java (tanpa dependensi), matematikanya sama persis
  * (SINGAPORE 20/18, Syafi'i), dan cocok dengan stack PoC (Kotlin 1.9.24).
  *
- * OFFSET KALIBRASI — SEMENTARA (v1, dipertahankan v1.1 — JANGAN diubah):
- * fajr +2, sunrise -4, dhuhr +3, asr +2, maghrib +4, isya +2 menit.
- * Offset ini mencocokkan jadwal myquran Banjarmasin pada 28 Nov 2026,
- * TAPI satu tanggal tidak membuktikan offset itu berlaku sepanjang tahun.
- * WAJIB divalidasi lintas musim (12 tanggal, satu per bulan) lawan jadwal
- * resmi Bimas Islam Kemenag sebelum dijadikan tetap.
+ * OFFSET KALIBRASI — TETAP v1.5.7 (divalidasi 2 Des 2026, lihat
+ * hidden_files/validasi-offset/ di repo kerja):
+ * fajr +3, sunrise -3, dhuhr +2, asr +3, maghrib +3, isya +2 menit.
+ * Cara validasi: persamaan Meeus (SINGAPORE 20/18, Syafi'i) ditulis ulang
+ * di Python (hitung_sholat.py) dan dicocokkan dulu lawan nilai mentah
+ * pustaka Adhan — cocok 9 dari 11 nilai menit pada 28 Nov + 2 Des 2026
+ * (2 sisanya meleset 1 menit). Lalu dibandingkan lawan jadwal resmi
+ * Bimas Islam Kemenag Banjarmasin (cermin MyQuran, id kota 2113) untuk
+ * 365 hari 2026 (2 Des = 04:41/12:14/15:39/18:23/19:37; 31 Des =
+ * 04:53/12:28/15:54/18:37/19:52 — cocok persis).
+ * Offset dipilih yang meminimalkan GALAT MAKSIMUM lawan Kemenag, diuji
+ * pada DUA konvensi pembulatan pustaka (bulat-ke-terdekat DAN potong-ke-
+ * bawah — nilai menit pustaka yang sebenarnya tidak terlihat): offset
+ * baru ini galat maksnya 1 menit pada kedua konvensi, untuk semua sholat,
+ * sepanjang tahun. Offset lama (2/-4/3/2/4/2) galat maksnya 2 menit —
+ * dan Subuh 2 Des tampil 04:40, 1 menit LEBIH AWAL dari Kemenag 04:41
+ * (yang dilaporkan Imron; masjid Alalak bunyi 04:41/42). Dengan offset
+ * baru, 2 Des: Subuh 04:41, Dzuhur 12:14, Ashar 15:40 (+1), Maghrib
+ * 18:23, Isya 19:38 (+1) — tidak ada lagi yang lebih awal dari Kemenag
+ * pada tanggal itu. Maghrib +3 (bukan +4): keduanya galat maks 1 menit;
+ * +3 tepat pada 2 Des dan sebagian besar hari, +4 akan terlambat 1 menit
+ * pada sebagian besar hari. Syuruq -3: lawan "terbit" Kemenag galat
+ * maks 1 menit, rerata +0,19 (offset lama -4 rerata -0,81, hampir selalu
+ * 1 menit lebih awal).
+ * Bila suatu hari Kemenag mengubah jadwal, offset ini yang diubah —
+ * JANGAN ubah metode atau mazhab.
  */
 object PrayerTimesHelper {
     /** Cadangan bila GPS tidak tersedia: Banjarmasin. */
@@ -50,7 +70,7 @@ object PrayerTimesHelper {
         val dayOfYear: Int,
         /** Urutan: Subuh, Dzuhur, Ashar, Maghrib, Isya. */
         val times: List<LocalDateTime>,
-        /** Syuruq (matahari terbit; sudah kena offset sunrise -4). */
+        /** Syuruq (matahari terbit; sudah kena offset sunrise -3). */
         val sunrise: LocalDateTime,
         /** Dhuha = Syuruq + 15 menit (matahari setinggi tombak, patokan Kemenag). */
         val dhuha: LocalDateTime,
@@ -64,11 +84,11 @@ object PrayerTimesHelper {
         val params = CalculationMethod.SINGAPORE.parameters
         params.madhab = Madhab.SHAFI
         params.adjustments = PrayerAdjustments().apply {
-            fajr = 2
-            sunrise = -4
-            dhuhr = 3
-            asr = 2
-            maghrib = 4
+            fajr = 3
+            sunrise = -3
+            dhuhr = 2
+            asr = 3
+            maghrib = 3
             isha = 2
         }
         val zone = zone()

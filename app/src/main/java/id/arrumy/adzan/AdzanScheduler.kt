@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.util.Log
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -20,6 +21,15 @@ import java.time.LocalDateTime
  * v1.1: waktu dihitung dari lokasi yang tersimpan (GPS / cadangan Banjarmasin)
  * lewat PrayerTimesHelper — bila lokasi berubah, panggil scheduleAll() lagi
  * supaya alarm dijadwal ulang dengan waktu yang baru.
+ *
+ * v1.5.7 — setAlarmClock JADI UTAMA (dulu setExactAndAllowWhileIdle):
+ * setAlarmClock tidak butuh izin alarm-tepat, paling andal menembus Doze
+ * dan pembunuh-aplikasi-latar OEM (Transsion/HiOS), dan saat alarmnya
+ * berbunyi sistem memberi aplikasi izin sementara untuk menyalakan
+ * foreground service dari latar. setExactAndAllowWhileIdle tinggal
+ * cadangan bila setAlarmClock melempar pengecualian. AlarmClockInfo
+ * memakai intent pembuka MainActivity supaya ikon alarm di bilah status
+ * bila diketuk membuka aplikasi (bukan memicu adzan).
  */
 object AdzanScheduler {
     const val ACTION_ADZAN = "id.arrumy.adzan.ACTION_ADZAN"
@@ -80,6 +90,18 @@ object AdzanScheduler {
         alarmManager.cancel(pending)
     }
 
+    /** Apakah alarm untuk sholat ini SUDAH terpasang di AlarmManager?
+     * Dipakai penanda status alarm di MainActivity — FLAG_NO_CREATE
+     * mengembalikan null bila tidak ada alarm yang terdaftar. */
+    fun isAlarmScheduled(context: Context, prayerIndex: Int): Boolean {
+        val intent = Intent(context, AdzanReceiver::class.java).apply { action = ACTION_ADZAN }
+        val pending = PendingIntent.getBroadcast(
+            context, prayerIndex, intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return pending != null
+    }
+
     private fun setAlarm(context: Context, prayerIndex: Int, date: LocalDate, time: LocalDateTime) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, AdzanReceiver::class.java).apply {
@@ -92,21 +114,33 @@ object AdzanScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val trigger = PrayerTimesHelper.toEpochMillis(time)
-        val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            alarmManager.canScheduleExactAlarms()
-        } else {
-            true
-        }
+        // Intent yang dibuka bila ikon alarm di bilah status diketuk.
+        val showIntent = PendingIntent.getActivity(
+            context, 0,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         try {
-            if (canExact) {
-                // Tepat waktu walau Doze.
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
-            } else {
-                // setAlarmClock tidak butuh izin exact-alarm dan paling andal.
-                alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(trigger, pending), pending)
+            // UTAMA (v1.5.7): setAlarmClock — paling andal, tanpa izin
+            // alarm-tepat, menembus Doze + OEM, dan memberi izin
+            // sementara menyalakan foreground service saat berbunyi.
+            alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(trigger, showIntent), pending)
+        } catch (e: Exception) {
+            Log.e("AdzanScheduler", "setAlarmClock gagal, jatuh ke exact/inexact", e)
+            try {
+                val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    alarmManager.canScheduleExactAlarms()
+                } else {
+                    true
+                }
+                if (canExact) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
+                } else {
+                    alarmManager.set(AlarmManager.RTC_WAKEUP, trigger, pending)
+                }
+            } catch (e2: Exception) {
+                Log.e("AdzanScheduler", "semua cara pasang alarm gagal", e2)
             }
-        } catch (e: SecurityException) {
-            alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(trigger, pending), pending)
         }
     }
 }

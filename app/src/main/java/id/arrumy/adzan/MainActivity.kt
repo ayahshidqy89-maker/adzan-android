@@ -68,6 +68,7 @@ class MainActivity : Activity() {
     private lateinit var alarmStatusView: TextView
     private lateinit var batteryStatusView: TextView
     private lateinit var notifStatusView: TextView
+    private lateinit var alarmNextView: TextView
     private val rowCards = mutableListOf<LinearLayout>()
     private val rowNameViews = mutableListOf<TextView>()
     private val rowTimeViews = mutableListOf<TextView>()
@@ -124,6 +125,7 @@ class MainActivity : Activity() {
         AdzanScheduler.scheduleAll(this)
         refreshPrayerList()
         refreshPermissionViews()
+        refreshAlarmStatus()
         refreshLocationLabel()
         handler.removeCallbacks(countdownRunnable)
         handler.post(countdownRunnable)
@@ -442,14 +444,17 @@ class MainActivity : Activity() {
         permCard.addView(permDivider())
         notifStatusView = addPermSegment(permCard, "Notifikasi") { requestNotificationPermissionIfNeeded() }
         root.addView(permCard)
-        root.addView(TextView(this).apply {
-            this.text = "Bila alarm tidak aktif, adzan bisa terlambat."
+        // Penanda status alarm (v1.5.7): jam alarm berikutnya + apakah
+        // alarmnya BENAR-BENAR terpasang di sistem — supaya adzan yang
+        // diam ketahuan SEBELUM waktunya, bukan sesudahnya.
+        alarmNextView = TextView(this).apply {
             textSize = 11f
             setRighteous()
             setTextColor(soft)
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(0, dp(6), 0, 0)
-        })
+        }
+        root.addView(alarmNextView)
 
         // Kartu tanggal — Masehi + Hijriah (mengisi ruang bawah layar
         // tinggi; Imron 29 Nov: "kalo memang perlu tambahi, tambahi ja").
@@ -681,6 +686,7 @@ class MainActivity : Activity() {
             nextVoiceView.text = ""
             dayArcView.nextIndex = -1
             lastNextIndex = -1
+            refreshAlarmStatus()
             return
         }
         nextDotView.visibility = View.VISIBLE
@@ -704,6 +710,7 @@ class MainActivity : Activity() {
             heroCard.alpha = 0.4f
             heroCard.animate().alpha(1f).setDuration(400).start()
             refreshPrayerList()
+            refreshAlarmStatus()
         }
     }
 
@@ -735,6 +742,36 @@ class MainActivity : Activity() {
         }
         notifStatusView.text = if (notifOk) "✓" else "!"
         notifStatusView.setTextColor(if (notifOk) okColor else warnColor)
+    }
+
+    /** Penanda status alarm (v1.5.7): tampilkan sholat berikutnya +
+     * apakah alarmnya benar-benar terpasang di AlarmManager. Bila
+     * alarm hilang (mis. sesudah update / dibersihkan sistem), pasang
+     * ulang sekarang juga + beri tahu pengguna. */
+    private fun refreshAlarmStatus() {
+        val next = AdzanScheduler.nextPrayer(this)
+        if (next == null) {
+            alarmNextView.text = "Semua adzan hari ini sudah lewat"
+            alarmNextView.setTextColor(getColor(R.color.arrumy_text_soft))
+            return
+        }
+        val name = AdzanScheduler.PRAYER_NAMES[next.index]
+        val time = next.time.format(timeFmt)
+        if (AdzanScheduler.isAlarmScheduled(this, next.index)) {
+            alarmNextView.text = "Alarm aktif: $name $time ✓"
+            alarmNextView.setTextColor(getColor(R.color.arrumy_ok))
+        } else {
+            // Coba pasang ulang sekarang juga, lalu periksa lagi —
+            // label harus mencerminkan keadaan sesudah percobaan.
+            AdzanScheduler.scheduleAll(this)
+            if (AdzanScheduler.isAlarmScheduled(this, next.index)) {
+                alarmNextView.text = "Alarm aktif: $name $time ✓"
+                alarmNextView.setTextColor(getColor(R.color.arrumy_ok))
+            } else {
+                alarmNextView.text = "Alarm TIDAK TERJADWAL — $name $time !"
+                alarmNextView.setTextColor(getColor(R.color.arrumy_warn))
+            }
+        }
     }
 
     private fun requestNotificationPermissionIfNeeded() {
