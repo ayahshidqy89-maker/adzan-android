@@ -23,6 +23,8 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -112,6 +114,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // v1.5.8: kepala aplikasi menempel status bar di HP (API 35+,
+        // edge-to-edge bawaan) — samakan warna bar + terapkan inset.
+        applySystemBarStyle()
         buildUi()
         // Pasang alarm begitu aplikasi dibuka.
         AdzanScheduler.scheduleAll(this)
@@ -139,6 +144,34 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         handler.removeCallbacks(countdownRunnable)
         super.onDestroy()
+    }
+
+    /**
+     * v1.5.8 — perbaikan kepala aplikasi yang menempel status bar
+     * (laporan Imron 2 Des 05:34, screenshot HP: jam 05.34 bertabrakan
+     * lawan logo "Adzan"). Penyebab: targetSdk 36 → Android 15+
+     * (API 35+) memaksa edge-to-edge: konten digambar DI BAWAH status
+     * bar, dan root hanya punya padding atas 8dp. Perbaikan dua lapis:
+     * (1) gaya bar sistem — warna status bar = latar atas (mint) +
+     * ikon status gelap (latar terang); (2) inset — padding atas root
+     * ditambah tinggi status bar, padding bawah ditambah tinggi
+     * bilah navigasi (lihat listener di buildUi).
+     * Di API < 35, statusBarColor/navBarColor tetap dihormati dan
+     * systemWindowInset* memberi tinggi yang sama — satu kode untuk
+     * semua API (minSdk 24).
+     */
+    private fun applySystemBarStyle() {
+        window.statusBarColor = getColor(R.color.arrumy_bg)
+        window.navigationBarColor = getColor(R.color.arrumy_bg_deep)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.setSystemBarsAppearance(
+                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
+                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
+            )
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        }
     }
 
     // ---------- Lokasi ----------
@@ -243,6 +276,27 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             background = getDrawable(R.drawable.bg_root)
             setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+
+        // v1.5.8: dorong isi ke bawah status bar (dan ke atas bilah
+        // navigasi) — tanpa ini kepala aplikasi menempel status bar
+        // di API 35+ (edge-to-edge). Insets dikembalikan apa adanya
+        // supaya view anak juga bisa memakainya.
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            val top = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                insets.getInsets(WindowInsets.Type.statusBars()).top
+            } else {
+                @Suppress("DEPRECATION")
+                insets.systemWindowInsetTop
+            }
+            val bottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+            } else {
+                @Suppress("DEPRECATION")
+                insets.systemWindowInsetBottom
+            }
+            v.setPadding(dp(16), dp(8) + top, dp(16), dp(8) + bottom)
+            insets
         }
 
         // Header bermerek: logo emas 48dp (sudut membulat 12dp) + judul.
@@ -487,6 +541,9 @@ class MainActivity : Activity() {
 
         // NO SCROLL (mockup muat 1 layar 720x1280) — root langsung jadi konten.
         setContentView(root)
+        // v1.5.8: paksa kirim inset begitu view menempel, supaya
+        // padding status bar diterapkan sejak bingkai pertama.
+        root.requestApplyInsets()
     }
 
     /** Satu sel kartu sholat di grid: waktu (kanan atas) + nama & toggle +

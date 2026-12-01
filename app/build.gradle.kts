@@ -11,8 +11,8 @@ android {
         applicationId = "id.arrumy.adzan"
         minSdk = 24
         targetSdk = 36
-        versionCode = 14
-        versionName = "1.5.7"
+        versionCode = 15
+        versionName = "1.5.8"
     }
 
     signingConfigs {

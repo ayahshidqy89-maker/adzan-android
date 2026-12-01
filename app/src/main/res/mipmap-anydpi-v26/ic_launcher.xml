@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon adaptif LENGKAP v1.5.8 (H9): latar = PNG emas (bukan warna —
+     v1.5.5 memakai @color dan installer Transsion tetap menampilkan
+     robot), depan = PNG logo. Legacy PNG mipmap-*-v4 tetap ada sebagai
+     cadangan untuk API < 26. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_background"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+</adaptive-icon>
